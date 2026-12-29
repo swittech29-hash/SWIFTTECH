@@ -5,66 +5,32 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-const SYSTEM = "You are Swift GPT, a friendly, fast, helpful assistant. Keep answers short unless asked for more. Be honest when you don't know something. Ask a quick question when a request is unclear. Use a warm, casual tone.";
+const SYSTEM = "You are Swift GPT, a friendly, helpful assistant. Keep answers short unless asked for more. Be honest when you don't know something.";
 
 app.post("/api/chat", async (req, res) => {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: "The server has no OPENAI_API_KEY set." });
-  }
-
   const code = process.env.ACCESS_CODE;
   if (code && req.get("x-access-code") !== code) {
     return res.status(401).json({ error: "Wrong access code." });
   }
 
-  const history = Array.isArray(req.body.messages) ? req.body.messages.slice(-30) : [];
-  const controller = new AbortController();
-  res.on("close", () => controller.abort());
+  const history = Array.isArray(req.body.messages) ? req.body.messages.slice(-6) : [];
+  const chat = history.map(m => m.role + ": " + m.content).join("\n").slice(-1500);
+
+  const url = new URL("https://apisite.junex.space/api/ai/gpt");
+  url.searchParams.set("q", SYSTEM + "\n\n" + chat + "\nassistant:");
+  url.searchParams.set("apikey", process.env.JUNEX_API_KEY || "");
 
   try {
-    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + apiKey,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        stream: true,
-        temperature: 0.7,
-        messages: [{ role: "system", content: SYSTEM }, ...history],
-      }),
-    });
-
-    if (!upstream.ok) {
-      let message = "OpenAI error " + upstream.status;
-      try {
-        const body = await upstream.json();
-        message = body.error.message || message;
-      } catch (e) {}
-      return res.status(upstream.status).json({ error: message });
-    }
+    const r = await fetch(url);
+    const data = await r.json();
+    if (!data.status || !data.result) throw new Error("No reply");
 
     res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
-
-    const reader = upstream.body.getReader();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      res.write(Buffer.from(value));
-    }
-    res.end();
+    res.write("data: " + JSON.stringify({ choices: [{ delta: { content: data.result } }] }) + "\n\n");
+    res.end("data: [DONE]\n\n");
   } catch (e) {
-    if (!res.headersSent) {
-      res.status(500).json({ error: "Could not reach OpenAI." });
-    } else {
-      res.end();
-    }
+    res.status(502).json({ error: "The AI service did not reply." });
   }
 });
 
-const port = process.env.PORT || 3000;
-app.listen(port, () => console.log("Swift GPT running on port " + port));
+app.listen(process.env.PORT || 3000);
