@@ -35,5 +35,26 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
+app.post("/api/image", async (req, res) => {
+  const code = process.env.ACCESS_CODE;
+  if (code && req.get("x-access-code") !== code) {
+    return res.status(401).json({ error: "Wrong access code." });
+  }
+
+  const url = new URL("https://obitotechapis.devs.surf/ai/imagine");
+  url.searchParams.set("q", String(req.body.prompt || "").slice(0, 500));
+
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
+    const data = await r.json();
+    const image = data.result && data.result.url;
+    if (!data.status || !image) throw new Error("No image");
+    res.json({ url: image });
+  } catch (e) {
+    console.error(e.message);
+    res.status(502).json({ error: "Could not create the image. Try again." });
+  }
+});
+
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log("Swift GPT running on port " + port));
