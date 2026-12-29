@@ -13,24 +13,27 @@ app.post("/api/chat", async (req, res) => {
     return res.status(401).json({ error: "Wrong access code." });
   }
 
+  // This API takes text in the link, so only recent messages are sent
   const history = Array.isArray(req.body.messages) ? req.body.messages.slice(-6) : [];
   const chat = history.map(m => m.role + ": " + m.content).join("\n").slice(-1500);
 
-  const url = new URL("https://apisite.junex.space/api/ai/gpt");
-  url.searchParams.set("q", SYSTEM + "\n\n" + chat + "\nassistant:");
-  url.searchParams.set("apikey", process.env.JUNEX_API_KEY || "");
+  const url = new URL("https://obitotechapis.devs.surf/ai/chat");
+  url.searchParams.set("prompt", SYSTEM + "\n\n" + chat + "\nassistant:");
 
   try {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
     const data = await r.json();
-    if (!data.status || !data.result) throw new Error("No reply");
+    const answer = data.result && data.result.response;
+    if (!data.status || !answer) throw new Error("No reply");
 
     res.setHeader("Content-Type", "text/event-stream");
-    res.write("data: " + JSON.stringify({ choices: [{ delta: { content: data.result } }] }) + "\n\n");
+    res.write("data: " + JSON.stringify({ choices: [{ delta: { content: answer } }] }) + "\n\n");
     res.end("data: [DONE]\n\n");
   } catch (e) {
-    res.status(502).json({ error: "The AI service did not reply." });
+    console.error(e.message);
+    res.status(502).json({ error: "The AI service did not reply. Try again." });
   }
 });
 
-app.listen(process.env.PORT || 3000);
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log("Swift GPT running on port " + port));
