@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Swift GPT</title>
+<style>
+:root{--bg:#fff;--fg:#111;--bar:#f4f4f6;--me:#2f6bff;--ai:#ececf0;--bd:#d8d8de}
+@media(prefers-color-scheme:dark){:root{--bg:#0e0e12;--fg:#f2f2f5;--bar:#1a1a20;--ai:#24242c;--bd:#33333c}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px -apple-system,system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--bar);border-bottom:1px solid var(--bd)}
+header b{font-size:18px}
+button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:var(--ai);color:var(--fg);cursor:pointer}
+#log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:82%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word;line-height:1.4}
+.u{align-self:flex-end;background:var(--me);color:#fff}
+.a{align-self:flex-start;background:var(--ai)}
+.dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#888;animation:b 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3}30%{opacity:1}}
+#chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 8px}
+#chips button{border:1px solid var(--me);background:transparent;color:var(--me);border-radius:20px}
+form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--bd)}
+textarea{flex:1;resize:none;border:1px solid var(--bd);border-radius:18px;padding:10px 14px;font:inherit;background:var(--bg);color:var(--fg);max-height:120px}
+#send{background:var(--me);color:#fff;border-radius:50%;width:42px;height:42px;padding:0;font-size:20px}
+#send.stop{background:#e5484d}
+</style>
+</head>
+<body>
+<header>
+  <button id="clear">Clear</button>
+  <b>Swift GPT</b>
+  <button id="codebtn">Code</button>
+</header>
+<div id="log"></div>
+<div id="chips"></div>
+<form id="f">
+  <textarea id="t" rows="1" placeholder="Message Swift GPT..."></textarea>
+  <button id="send" type="submit">&#8593;</button>
+</form>
+
+<script>
+const GREETING = "Hey there! I'm Swift GPT. Ask me anything, or tap a suggestion below.";
+const SUGGESTIONS = ["Tell me a fun fact", "Explain quantum computing simply", "Write a haiku about autumn", "Give me a productivity tip"];
+const $ = id => document.getElementById(id);
+let history = [], busy = false, ctrl = null;
+
+function bubble(text, cls){
+  const d = document.createElement("div");
+  d.className = "m " + cls; d.textContent = text;
+  $("log").appendChild(d); $("log").scrollTop = 1e9; return d;
+}
+function reset(){
+  history = []; $("log").innerHTML = ""; bubble(GREETING, "a");
+  $("chips").innerHTML = "";
+  SUGGESTIONS.forEach(s => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = s;
+    b.onclick = () => send(s); $("chips").appendChild(b);
+  });
+}
+function setBusy(v){
+  busy = v; const b = $("send");
+  b.innerHTML = v ? "&#9632;" : "&#8593;"; b.classList.toggle("stop", v);
+}
+function askCode(){
+  const c = prompt("Access code (leave empty if none):", localStorage.getItem("swiftgpt_code") || "");
+  if(c !== null) localStorage.setItem("swiftgpt_code", c.trim());
+}
+async function send(text){
+  text = (text || $("t").value).trim();
+  if(!text || busy) return;
+  $("t").value = ""; $("chips").innerHTML = "";
+  bubble(text, "u"); history.push({role:"user", content:text});
+  const out = bubble("", "a");
+  out.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+  setBusy(true); ctrl = new AbortController();
+  let got = "";
+  try{
+    const r = await fetch("/api/chat", {
+      method:"POST", signal:ctrl.signal,
+      headers:{"Content-Type":"application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || ""},
+      body:JSON.stringify({messages: history})
+    });
+    if(!r.ok){
+      let msg = "HTTP " + r.status;
+      try{ msg = (await r.json()).error; }catch(e){}
+      if(r.status === 401) msg = "Wrong access code. Tap Code to enter it again.";
+      if(r.status === 429) msg = "Rate limited. Wait a few seconds and try again.";
+      throw new Error(msg);
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    while(true){
+      const {done, value} = await reader.read(); if(done) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split("\n"); buf = lines.pop();
+      for(const line of lines){
+        if(!line.startsWith("data:")) continue;
+        const p = line.slice(5).trim(); if(p === "[DONE]") continue;
+        try{
+          const c = JSON.parse(p).choices[0].delta.content;
+          if(c){ got += c; out.textContent = got; $("log").scrollTop = 1e9; }
+        }catch(e){}
+      }
+    }
+    if(!got) throw new Error("I got an empty reply. Try again.");
+  }catch(e){
+    if(e.name !== "AbortError" && !got){
+      out.textContent = "Oops: " + (e.message || "something went wrong.");
+      history.pop(); setBusy(false); return;
+    }
+  }
+  if(got) history.push({role:"assistant", content:got}); else { out.remove(); history.pop(); }
+  setBusy(false);
+}
+$("f").onsubmit = e => { e.preventDefault(); busy ? ctrl.abort() : send(); };
+$("t").onkeydown = e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("f").requestSubmit(); } };
+$("clear").onclick = () => { if(busy) ctrl.abort(); reset(); };
+$("codebtn").onclick = askCode;
+reset();
+</script>
+</body>
+</html>
