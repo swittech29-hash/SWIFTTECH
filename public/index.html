@@ -5,119 +5,155 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Swift GPT</title>
 <style>
-:root{--bg:#fff;--fg:#111;--bar:#f4f4f6;--me:#2f6bff;--ai:#ececf0;--bd:#d8d8de}
-@media(prefers-color-scheme:dark){:root{--bg:#0e0e12;--fg:#f2f2f5;--bar:#1a1a20;--ai:#24242c;--bd:#33333c}}
+:root{--bg:#fbfcff;--fg:#101527;--side:#edf0fa;--me:#e3e8fb;--bd:#d5daee;--ac:#3451e0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10142a;--fg:#e9ecfb;--side:#0a0d1d;--me:#232a4f;--bd:#2b325a;--ac:#6f8cff;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px -apple-system,system-ui,sans-serif}
-header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--bar);border-bottom:1px solid var(--bd)}
-header b{font-size:18px}
-button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:var(--ai);color:var(--fg);cursor:pointer}
-#log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-.m{max-width:82%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word;line-height:1.4}
-.u{align-self:flex-end;background:var(--me);color:#fff}
-.a{align-self:flex-start;background:var(--ai)}
-.dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#888;animation:b 1s infinite}
-.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
-@keyframes b{0%,60%,100%{opacity:.3}30%{opacity:1}}
-#chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 8px}
-#chips button{border:1px solid var(--me);background:transparent;color:var(--me);border-radius:20px}
-form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--bd)}
-textarea{flex:1;resize:none;border:1px solid var(--bd);border-radius:18px;padding:10px 14px;font:inherit;background:var(--bg);color:var(--fg);max-height:120px}
-#send{background:var(--me);color:#fff;border-radius:50%;width:42px;height:42px;padding:0;font-size:20px}
-#send.stop{background:#e5484d}
+html,body{height:100%;margin:0}
+body{display:flex;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
+button:hover{background:var(--me)}
+aside{width:260px;flex:none;background:var(--side);padding:12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+aside .row{display:flex}
+.row button:first-child{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.on{background:var(--me)}
+.new{border:1px solid var(--bd)}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;font-weight:700}
+#menu{display:none}
+#log{flex:1;overflow-y:auto;padding:16px}
+.wrap{max-width:720px;margin:0 auto}
+.m{margin:0 0 20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{margin-left:auto;width:fit-content;max-width:85%;background:var(--me);padding:10px 16px;border-radius:18px 18px 4px 18px}
+.tools{font-size:13px;opacity:.7}
+pre{background:#080a16;color:#e9ecfb;padding:12px;border-radius:10px;overflow-x:auto;white-space:pre}
+code{font-family:ui-monospace,monospace;font-size:14px}
+h1{text-align:center;font-size:26px;margin:18vh 0 0}
+form{display:flex;gap:8px;align-items:flex-end;max-width:720px;width:calc(100% - 24px);margin:0 auto 12px;border:1px solid var(--bd);border-radius:24px;padding:6px 6px 6px 16px;margin-bottom:calc(12px + env(safe-area-inset-bottom))}
+textarea{flex:1;border:0;background:none;color:inherit;font:inherit;resize:none;outline:0;max-height:160px;padding:7px 0}
+#send{background:var(--ac);color:#fff;border-radius:20px;min-width:64px}
+@media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
 </style>
 </head>
 <body>
-<header>
-  <button id="clear">Clear</button>
-  <b>Swift GPT</b>
-  <button id="codebtn">Code</button>
-</header>
-<div id="log"></div>
-<div id="chips"></div>
-<form id="f">
-  <textarea id="t" rows="1" placeholder="Message Swift GPT..."></textarea>
-  <button id="send" type="submit">&#8593;</button>
-</form>
-
+<aside id="side"></aside>
+<main>
+  <header><button id="menu">&#9776;</button>Swift GPT</header>
+  <div id="log"></div>
+  <form id="f">
+    <textarea id="t" rows="1" placeholder="Ask anything"></textarea>
+    <button id="send">Send</button>
+  </form>
+</main>
 <script>
-const GREETING = "Hey there! I'm Swift GPT. Ask me anything, or tap a suggestion below.";
-const SUGGESTIONS = ["Tell me a fun fact", "Explain quantum computing simply", "Write a haiku about autumn", "Give me a productivity tip"];
 const $ = id => document.getElementById(id);
-let history = [], busy = false, ctrl = null;
+let chats = [];
+try { chats = JSON.parse(localStorage.getItem("sg_chats")) || []; } catch (e) {}
+let cur = null, ctrl = null;
 
-function bubble(text, cls){
-  const d = document.createElement("div");
-  d.className = "m " + cls; d.textContent = text;
-  $("log").appendChild(d); $("log").scrollTop = 1e9; return d;
+const save = () => { try { localStorage.setItem("sg_chats", JSON.stringify(chats)); } catch (e) {} };
+
+function el(tag, cls, text, parent){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
 }
-function reset(){
-  history = []; $("log").innerHTML = ""; bubble(GREETING, "a");
-  $("chips").innerHTML = "";
-  SUGGESTIONS.forEach(s => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = s;
-    b.onclick = () => send(s); $("chips").appendChild(b);
+// Text is always set with textContent, so replies can't inject HTML
+function format(box, text){
+  box.textContent = "";
+  text.split("```").forEach((part, i) => {
+    if (i % 2) el("code", "", part.replace(/^[\w+-]*\n/, ""), el("pre", "", "", box));
+    else part.split("**").forEach((s, j) => el(j % 2 ? "b" : "span", "", s, box));
   });
 }
-function setBusy(v){
-  busy = v; const b = $("send");
-  b.innerHTML = v ? "&#9632;" : "&#8593;"; b.classList.toggle("stop", v);
+function side(){
+  const s = $("side"); s.textContent = "";
+  el("button", "new", "+ New chat", s).onclick = () => open(null);
+  chats.forEach(c => {
+    const row = el("div", "row", "", s);
+    el("button", c === cur ? "on" : "", c.title, row).onclick = () => open(c);
+    el("button", "", "✕", row).onclick = () => {
+      if (ctrl) return;
+      chats = chats.filter(x => x !== c); save(); open(c === cur ? null : cur);
+    };
+  });
+  el("button", "", "Access code", s).onclick = () => {
+    const v = prompt("Access code:", localStorage.getItem("swiftgpt_code") || "");
+    if (v !== null) localStorage.setItem("swiftgpt_code", v.trim());
+  };
 }
-function askCode(){
-  const c = prompt("Access code (leave empty if none):", localStorage.getItem("swiftgpt_code") || "");
-  if(c !== null) localStorage.setItem("swiftgpt_code", c.trim());
-}
-async function send(text){
-  text = (text || $("t").value).trim();
-  if(!text || busy) return;
-  $("t").value = ""; $("chips").innerHTML = "";
-  bubble(text, "u"); history.push({role:"user", content:text});
-  const out = bubble("", "a");
-  out.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
-  setBusy(true); ctrl = new AbortController();
-  let got = "";
-  try{
-    const r = await fetch("/api/chat", {
-      method:"POST", signal:ctrl.signal,
-      headers:{"Content-Type":"application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || ""},
-      body:JSON.stringify({messages: history})
-    });
-    if(!r.ok){
-      let msg = "HTTP " + r.status;
-      try{ msg = (await r.json()).error; }catch(e){}
-      if(r.status === 401) msg = "Wrong access code. Tap Code to enter it again.";
-      if(r.status === 429) msg = "Rate limited. Wait a few seconds and try again.";
-      throw new Error(msg);
+function draw(){
+  const log = $("log"); log.textContent = "";
+  const wrap = el("div", "wrap", "", log);
+  if (!cur) { el("h1", "", "What can I help with?", wrap); return; }
+  cur.msgs.forEach((m, i) => {
+    const d = el("div", "m " + (m.role === "user" ? "u" : "a"), "", wrap);
+    format(d, m.content);
+    if (m.role === "assistant" && !ctrl) {
+      const tools = el("div", "tools", "", d);
+      el("button", "", "Copy", tools).onclick = e => { navigator.clipboard.writeText(m.content); e.target.textContent = "Copied"; };
+      if (i === cur.msgs.length - 1) el("button", "", "Try again", tools).onclick = () => { cur.msgs.pop(); reply(); };
     }
-    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
-    while(true){
-      const {done, value} = await reader.read(); if(done) break;
-      buf += dec.decode(value, {stream:true});
+  });
+  log.scrollTop = log.scrollHeight;
+}
+function open(c){
+  if (ctrl) return;
+  cur = c; $("side").classList.remove("open"); side(); draw();
+}
+async function reply(){
+  const chat = cur, history = chat.msgs.slice(-30);
+  const msg = { role: "assistant", content: "" };
+  ctrl = new AbortController(); $("send").textContent = "Stop";
+  chat.msgs.push(msg); draw();
+  const out = $("log").firstChild.lastChild;
+  out.textContent = "Thinking…";
+  let error = "";
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST", signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
+      body: JSON.stringify({ messages: history })
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Request failed (" + r.status + ")");
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
       const lines = buf.split("\n"); buf = lines.pop();
-      for(const line of lines){
-        if(!line.startsWith("data:")) continue;
-        const p = line.slice(5).trim(); if(p === "[DONE]") continue;
-        try{
-          const c = JSON.parse(p).choices[0].delta.content;
-          if(c){ got += c; out.textContent = got; $("log").scrollTop = 1e9; }
-        }catch(e){}
+      for (const line of lines) {
+        try {
+          const piece = JSON.parse(line.slice(5)).choices[0].delta.content;
+          if (piece) { msg.content += piece; format(out, msg.content); $("log").scrollTop = $("log").scrollHeight; }
+        } catch (e) {}
       }
     }
-    if(!got) throw new Error("I got an empty reply. Try again.");
-  }catch(e){
-    if(e.name !== "AbortError" && !got){
-      out.textContent = "Oops: " + (e.message || "something went wrong.");
-      history.pop(); setBusy(false); return;
-    }
+    if (!msg.content) error = "No reply came back. Send your message again.";
+  } catch (e) {
+    if (e.name !== "AbortError") error = e.message;
   }
-  if(got) history.push({role:"assistant", content:got}); else { out.remove(); history.pop(); }
-  setBusy(false);
+  if (!msg.content) chat.msgs.pop();
+  ctrl = null; $("send").textContent = "Send";
+  save(); draw();
+  if (error) el("div", "m", error, $("log").firstChild);
 }
-$("f").onsubmit = e => { e.preventDefault(); busy ? ctrl.abort() : send(); };
-$("t").onkeydown = e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("f").requestSubmit(); } };
-$("clear").onclick = () => { if(busy) ctrl.abort(); reset(); };
-$("codebtn").onclick = askCode;
-reset();
+$("f").onsubmit = e => {
+  e.preventDefault();
+  if (ctrl) return ctrl.abort();
+  const text = $("t").value.trim();
+  if (!text) return;
+  if (!cur) { cur = { title: text.slice(0, 30), msgs: [] }; chats.unshift(cur); }
+  cur.msgs.push({ role: "user", content: text });
+  $("t").value = ""; $("t").style.height = "auto";
+  side(); reply();
+};
+$("t").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
+$("t").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && innerWidth > 700) { e.preventDefault(); $("f").requestSubmit(); } };
+$("menu").onclick = () => $("side").classList.toggle("open");
+open(null);
 </script>
 </body>
 </html>
