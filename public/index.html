@@ -28,8 +28,13 @@ header{display:flex;align-items:center;gap:8px;padding:8px 12px;font-weight:700}
 pre{background:#080a16;color:#e9ecfb;padding:12px;border-radius:10px;overflow-x:auto;white-space:pre}
 code{font-family:ui-monospace,monospace;font-size:14px}
 h1{text-align:center;font-size:26px;margin:18vh 0 0}
-form{display:flex;gap:8px;align-items:flex-end;max-width:720px;width:calc(100% - 24px);margin:0 auto 12px;border:1px solid var(--bd);border-radius:24px;padding:6px 6px 6px 16px;margin-bottom:calc(12px + env(safe-area-inset-bottom))}
+form{display:flex;gap:8px;align-items:flex-end;max-width:720px;width:calc(100% - 24px);margin:0 auto 12px;border:1px solid var(--bd);border-radius:24px;padding:6px;margin-bottom:calc(12px + env(safe-area-inset-bottom))}
 textarea{flex:1;border:0;background:none;color:inherit;font:inherit;resize:none;outline:0;max-height:160px;padding:7px 0}
+input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:20px;padding:8px 14px;width:100%}
+.list{flex:1;overflow-y:auto;min-height:80px}
+small{display:block;opacity:.6;margin:12px 10px 4px}
+.idea{display:block;margin:8px 0}
+h1+.idea{margin-top:24px}
 #send{background:var(--ac);color:#fff;border-radius:20px;min-width:64px}
 @media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
 </style>
@@ -40,7 +45,10 @@ textarea{flex:1;border:0;background:none;color:inherit;font:inherit;resize:none;
   <header><button id="menu">&#9776;</button>Swift GPT</header>
   <div id="log"></div>
   <form id="f">
+    <button type="button" id="plus" aria-label="Add a text file">+</button>
+    <input type="file" id="file" accept=".txt,.md,.csv,.js,.html,.json" hidden>
     <textarea id="t" rows="1" placeholder="Ask anything"></textarea>
+    <button type="button" id="mic" aria-label="Speak">🎤</button>
     <button id="send">Send</button>
   </form>
 </main>
@@ -69,30 +77,57 @@ function format(box, text){
 }
 function side(){
   const s = $("side"); s.textContent = "";
-  el("button", "new", "+ New chat", s).onclick = () => open(null);
-  chats.forEach(c => {
-    const row = el("div", "row", "", s);
-    el("button", c === cur ? "on" : "", c.title, row).onclick = () => open(c);
-    el("button", "", "✕", row).onclick = () => {
-      if (ctrl) return;
-      chats = chats.filter(x => x !== c); save(); open(c === cur ? null : cur);
-    };
-  });
-  el("button", "", "Access code", s).onclick = () => {
-    const v = prompt("Access code:", localStorage.getItem("swiftgpt_code") || "");
-    if (v !== null) localStorage.setItem("swiftgpt_code", v.trim());
+  const find = el("input", "", "", s); find.placeholder = "Search chats";
+  const list = el("div", "list", "", s);
+  const show = () => {
+    list.textContent = "";
+    const q = find.value.toLowerCase();
+    const hits = chats.filter(c => (c.title + c.msgs.map(m => m.content).join(" ")).toLowerCase().includes(q));
+    [["Pinned", hits.filter(c => c.pin)], ["Chats", hits.filter(c => !c.pin)]].forEach(([name, group]) => {
+      if (!group.length) return;
+      el("small", "", name, list);
+      group.forEach(c => {
+        const row = el("div", "row", "", list);
+        el("button", c === cur ? "on" : "", c.title, row).onclick = () => open(c);
+        el("button", "", c.pin ? "★" : "☆", row).onclick = () => { c.pin = !c.pin; save(); show(); };
+        el("button", "", "✕", row).onclick = () => {
+          if (ctrl || !confirm("Delete this chat?")) return;
+          chats = chats.filter(x => x !== c); save(); open(c === cur ? null : cur);
+        };
+      });
+    });
   };
+  find.oninput = show; show();
+  const ask = (label, key, question) => {
+    el("button", "", label, s).onclick = () => {
+      const v = prompt(question, localStorage.getItem(key) || "");
+      if (v !== null) localStorage.setItem(key, v.trim());
+    };
+  };
+  ask("Customize", "sg_custom", "How should Swift GPT answer you?");
+  ask("Access code", "swiftgpt_code", "Access code:");
+  el("button", "new", "✎ New chat", s).onclick = () => open(null);
 }
 function draw(){
   const log = $("log"); log.textContent = "";
   const wrap = el("div", "wrap", "", log);
-  if (!cur) { el("h1", "", "What can I help with?", wrap); return; }
+  if (!cur) {
+    el("h1", "", "What can I help with?", wrap);
+    [["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+      el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
+    });
+    return;
+  }
   cur.msgs.forEach((m, i) => {
     const d = el("div", "m " + (m.role === "user" ? "u" : "a"), "", wrap);
     format(d, m.content);
     if (m.role === "assistant" && !ctrl) {
       const tools = el("div", "tools", "", d);
       el("button", "", "Copy", tools).onclick = e => { navigator.clipboard.writeText(m.content); e.target.textContent = "Copied"; };
+      el("button", "", "Read aloud", tools).onclick = () => {
+        if (speechSynthesis.speaking) return speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(m.content));
+      };
       if (i === cur.msgs.length - 1) el("button", "", "Try again", tools).onclick = () => { cur.msgs.pop(); reply(); };
     }
   });
@@ -103,7 +138,9 @@ function open(c){
   cur = c; $("side").classList.remove("open"); side(); draw();
 }
 async function reply(){
-  const chat = cur, history = chat.msgs.slice(-30);
+  const chat = cur, history = chat.msgs.slice(-30).map(m => ({ role: m.role, content: m.content }));
+  const custom = localStorage.getItem("sg_custom");
+  if (custom) history[history.length - 1].content += "\n(Answer style: " + custom.slice(0, 200) + ")";
   const msg = { role: "assistant", content: "" };
   ctrl = new AbortController(); $("send").textContent = "Stop";
   chat.msgs.push(msg); draw();
@@ -152,6 +189,24 @@ $("f").onsubmit = e => {
 };
 $("t").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
 $("t").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && innerWidth > 700) { e.preventDefault(); $("f").requestSubmit(); } };
+$("plus").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  $("t").value += "\n" + f.name + ":\n" + text.slice(0, 1000);
+  if (text.length > 1000) alert("Only the first 1000 characters were added.");
+  e.target.value = ""; $("t").oninput({ target: $("t") });
+};
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!Speech) $("mic").hidden = true;
+$("mic").onclick = () => {
+  const r = new Speech();
+  r.onresult = e => { $("t").value += e.results[0][0].transcript; $("t").oninput({ target: $("t") }); };
+  r.onend = () => $("mic").textContent = "🎤";
+  r.onerror = e => { if (e.error === "not-allowed") alert("Allow microphone access to speak."); };
+  $("mic").textContent = "🔴"; r.start();
+};
 $("menu").onclick = () => $("side").classList.toggle("open");
 open(null);
 </script>
