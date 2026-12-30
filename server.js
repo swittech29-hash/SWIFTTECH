@@ -20,6 +20,13 @@ app.post("/api/chat", async (req, res) => {
   const url = new URL("https://obitotechapis.devs.surf/ai/chat");
   url.searchParams.set("prompt", SYSTEM + "\n\n" + chat + "\nassistant:");
 
+  if (req.body.model === "groq") {
+    url.pathname = "/ai/groq";
+    url.search = "";
+    url.searchParams.set("q", SYSTEM + " Do not use tables.\n\n" + chat + "\nassistant:");
+    url.searchParams.set("model", "openai/gpt-oss-20b");
+  }
+
   const last = history.length ? String(history[history.length - 1].content) : "";
   if (last.startsWith("/deep ")) {
     url.pathname = "/ai/compound";
