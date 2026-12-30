@@ -114,7 +114,7 @@ function draw(){
   const wrap = el("div", "wrap", "", log);
   if (!cur) {
     el("h1", "", "What can I help with?", wrap);
-    [["🖼 Create an image", "/image "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+    [["🖼 Create an image", "/image "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
       el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
     });
     return;
