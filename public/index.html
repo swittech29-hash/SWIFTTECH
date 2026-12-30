@@ -36,6 +36,7 @@ small{display:block;opacity:.6;margin:12px 10px 4px}
 .idea{display:block;margin:8px 0}
 h1+.idea{margin-top:24px}
 img{display:block;max-width:100%;border-radius:12px;margin:8px 0}
+select{font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:4px;margin-left:auto}
 #send{background:var(--ac);color:#fff;border-radius:20px;min-width:64px}
 @media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
 </style>
@@ -43,7 +44,8 @@ img{display:block;max-width:100%;border-radius:12px;margin:8px 0}
 <body>
 <aside id="side"></aside>
 <main>
-  <header><button id="menu">&#9776;</button>Swift GPT</header>
+  <header><button id="menu">&#9776;</button>Swift GPT
+    <select id="model" aria-label="Model"><option value="">Standard</option><option value="groq">GPT-OSS 20B</option></select></header>
   <div id="log"></div>
   <form id="f">
     <button type="button" id="plus" aria-label="Add a text file">+</button>
@@ -169,7 +171,7 @@ async function reply(){
     const r = await fetch("/api/chat", {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
-      body: JSON.stringify({ messages: history })
+      body: JSON.stringify({ messages: history, model: $("model").value })
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Request failed (" + r.status + ")");
     const reader = r.body.getReader(), dec = new TextDecoder();
