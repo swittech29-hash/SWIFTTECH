@@ -20,6 +20,13 @@ app.post("/api/chat", async (req, res) => {
   const url = new URL("https://obitotechapis.devs.surf/ai/chat");
   url.searchParams.set("prompt", SYSTEM + "\n\n" + chat + "\nassistant:");
 
+  const last = history.length ? String(history[history.length - 1].content) : "";
+  if (last.startsWith("/deep ")) {
+    url.pathname = "/ai/compound";
+    url.search = "";
+    url.searchParams.set("q", last.slice(6, 1500) + "\nUse short paragraphs and lists, no tables.");
+  }
+
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
     const data = await r.json();
