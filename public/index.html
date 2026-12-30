@@ -35,6 +35,7 @@ input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd)
 small{display:block;opacity:.6;margin:12px 10px 4px}
 .idea{display:block;margin:8px 0}
 h1+.idea{margin-top:24px}
+img{display:block;max-width:100%;border-radius:12px;margin:8px 0}
 #send{background:var(--ac);color:#fff;border-radius:20px;min-width:64px}
 @media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
 </style>
@@ -113,7 +114,7 @@ function draw(){
   const wrap = el("div", "wrap", "", log);
   if (!cur) {
     el("h1", "", "What can I help with?", wrap);
-    [["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+    [["🖼 Create an image", "/image "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
       el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
     });
     return;
@@ -121,6 +122,11 @@ function draw(){
   cur.msgs.forEach((m, i) => {
     const d = el("div", "m " + (m.role === "user" ? "u" : "a"), "", wrap);
     format(d, m.content);
+    if (m.image) {
+      el("img", "", "", d).src = m.image;
+      const link = el("a", "", "Open full image", d);
+      link.href = m.image; link.target = "_blank"; link.rel = "noopener";
+    }
     if (m.role === "assistant" && !ctrl) {
       const tools = el("div", "tools", "", d);
       el("button", "", "Copy", tools).onclick = e => { navigator.clipboard.writeText(m.content); e.target.textContent = "Copied"; };
@@ -147,7 +153,19 @@ async function reply(){
   const out = $("log").firstChild.lastChild;
   out.textContent = "Thinking…";
   let error = "";
+  const ask = chat.msgs[chat.msgs.length - 2].content;
   try {
+    if (ask.startsWith("/image ")) {
+      out.textContent = "Creating image…";
+      const res = await fetch("/api/image", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
+        body: JSON.stringify({ prompt: ask.slice(7) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || "Could not create the image.");
+      msg.image = data.url; msg.content = "Here is your image.";
+    } else {
     const r = await fetch("/api/chat", {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
@@ -169,6 +187,7 @@ async function reply(){
       }
     }
     if (!msg.content) error = "No reply came back. Send your message again.";
+    }
   } catch (e) {
     if (e.name !== "AbortError") error = e.message;
   }
