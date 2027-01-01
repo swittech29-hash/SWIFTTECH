@@ -88,6 +88,32 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
+app.post("/api/videos", async (req, res) => {
+  const code = process.env.ACCESS_CODE;
+  if (code && req.get("x-access-code") !== code) {
+    return res.status(401).json({ error: "Wrong access code." });
+  }
+
+  const url = new URL("https://obitotechapis.devs.surf/api/search");
+  url.searchParams.set("q", String(req.body.prompt || "").slice(0, 200));
+  url.searchParams.set("type", "video");
+  url.searchParams.set("limit", "8");
+
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    const data = await r.json();
+    const videos = data.result.results
+      .filter(v => /^[\w-]{11}$/.test(v.video_id))
+      .slice(0, 8)
+      .map(v => ({ id: v.video_id, title: v.title, channel: v.channel, duration: v.duration }));
+    if (!videos.length) throw new Error("No videos");
+    res.json({ videos });
+  } catch (e) {
+    console.error(e.message);
+    res.status(502).json({ error: "Could not find videos. Try other words." });
+  }
+});
+
 app.post("/api/ttp", async (req, res) => {
   const code = process.env.ACCESS_CODE;
   if (code && req.get("x-access-code") !== code) {
