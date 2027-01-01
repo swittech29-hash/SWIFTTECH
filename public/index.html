@@ -118,7 +118,7 @@ function draw(){
   const wrap = el("div", "wrap", "", log);
   if (!cur) {
     el("h1", "", "What can I help with?", wrap);
-    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["📖 Dictionary", "/define "], ["🔤 Text picture", "/ttp "], ["▶ Find videos", "/video "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["📖 Dictionary", "/define "], ["🔤 Text picture", "/ttp "], ["▶ Find videos", "/video "], ["🎵 Find a song", "/song "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
       el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
     });
     return;
@@ -129,7 +129,7 @@ function draw(){
     (m.videos || []).forEach(v => {
       const a = el("a", "video", "", d);
       a.href = "https://www.youtube.com/watch?v=" + v.id; a.target = "_blank"; a.rel = "noopener";
-      el("img", "", "", a).src = "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
+      el("img", "", "", a).src = v.img || "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
       el("span", "", v.title + " · " + v.channel + " · " + v.duration, a);
     });
     if (m.image) {
@@ -178,6 +178,15 @@ async function reply(){
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.videos) throw new Error(data.error || "Could not find videos.");
       msg.videos = data.videos; msg.content = "Here are some videos.";
+    } else if (ask.startsWith("/song ")) {
+      const res = await fetch("/api/song", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
+        body: JSON.stringify({ prompt: ask.slice(6) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.videos) throw new Error(data.error || "Could not find that song.");
+      msg.videos = data.videos; msg.content = "Here is the song.";
     } else if (ask.startsWith("/ttp ")) {
       const res = await fetch("/api/ttp", {
         method: "POST", signal: ctrl.signal,
