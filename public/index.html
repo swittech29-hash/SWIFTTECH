@@ -116,7 +116,7 @@ function draw(){
   const wrap = el("div", "wrap", "", log);
   if (!cur) {
     el("h1", "", "What can I help with?", wrap);
-    [["🖼 Create an image", "/image "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
       el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
     });
     return;
@@ -157,7 +157,10 @@ async function reply(){
   let error = "";
   const ask = chat.msgs[chat.msgs.length - 2].content;
   try {
-    if (ask.startsWith("/image ")) {
+    if (ask.startsWith("/logo ")) {
+      msg.image = "https://obitotechapis.devs.surf/tools/ephoto/image?effect=glitchtext&text=" + encodeURIComponent(ask.slice(6, 40));
+      msg.content = "Here is your glitch text.";
+    } else if (ask.startsWith("/image ")) {
       out.textContent = "Creating image…";
       const res = await fetch("/api/image", {
         method: "POST", signal: ctrl.signal,
