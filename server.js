@@ -34,11 +34,24 @@ app.post("/api/chat", async (req, res) => {
     url.searchParams.set("q", last.slice(6, 1500) + "\nUse short paragraphs and lists, no tables.");
   }
 
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+  const ask = async target => {
+    const r = await fetch(target, { signal: AbortSignal.timeout(60000) });
     const data = await r.json();
     const answer = data.result && data.result.response;
     if (!data.status || !answer) throw new Error("No reply");
+    return answer;
+  };
+
+  try {
+    let answer;
+    try {
+      answer = await ask(url);
+    } catch (e) {
+      // Backup for Standard only: same kind of reply, different address
+      if (url.pathname !== "/ai/chat") throw e;
+      url.pathname = "/ai/gpt";
+      answer = await ask(url);
+    }
 
     res.setHeader("Content-Type", "text/event-stream");
     res.write("data: " + JSON.stringify({ choices: [{ delta: { content: answer } }] }) + "\n\n");
