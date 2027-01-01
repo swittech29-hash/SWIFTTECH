@@ -44,7 +44,20 @@ app.post("/api/chat", async (req, res) => {
 
   try {
     let answer;
-    try {
+    if (last.startsWith("/weather ")) {
+      const w = new URL("https://obitotechapis.devs.surf/tools/weather");
+      w.searchParams.set("city", last.slice(9).split("\n")[0].trim());
+      const d = await (await fetch(w, { signal: AbortSignal.timeout(30000) })).json();
+      if (!d.status) throw new Error("No weather");
+      const { location: l, current: c, today: t, tomorrow: m, requested_city } = d.result;
+      answer = [
+        "**Weather for " + requested_city + ", " + l.country + "**",
+        "Now: " + c.temp_C + "°C (feels " + c.feels_like_C + "°C), " + c.description,
+        "Humidity " + c.humidity + "%, wind " + c.wind_kmph + " km/h " + c.wind_dir,
+        "Today (" + t.date + "): " + t.min_C + "–" + t.max_C + "°C",
+        "Tomorrow (" + m.date + "): " + m.min_C + "–" + m.max_C + "°C",
+      ].join("\n");
+    } else try {
       answer = await ask(url);
     } catch (e) {
       // Backup for Standard only: same kind of reply, different address
