@@ -114,6 +114,42 @@ app.post("/api/videos", async (req, res) => {
   }
 });
 
+app.post("/api/song", async (req, res) => {
+  const code = process.env.ACCESS_CODE;
+  if (code && req.get("x-access-code") !== code) {
+    return res.status(401).json({ error: "Wrong access code." });
+  }
+
+  const input = String(req.body.prompt || "").trim().slice(0, 200);
+  const get = async url => (await fetch(url, { signal: AbortSignal.timeout(30000) })).json();
+
+  try {
+    // Accept a video ID or YouTube link; otherwise search by name and take the first result
+    const match = input.match(/(?:v=|youtu\.be\/|^)([\w-]{11})(?:[&?]|$)/);
+    let id = match && match[1];
+    if (!id) {
+      const search = new URL("https://obitotechapis.devs.surf/api/search");
+      search.searchParams.set("q", input);
+      search.searchParams.set("type", "video");
+      search.searchParams.set("limit", "1");
+      id = (await get(search)).result.results[0].video_id;
+    }
+    const d = await get("https://obitotechapis.devs.surf/youtube/music/song/" + encodeURIComponent(id));
+    if (!d.status) throw new Error("No song");
+    const s = d.result;
+    res.json({ videos: [{
+      id: s.video_id,
+      title: s.title,
+      channel: s.artist ? s.artist.name : "Unknown artist",
+      duration: s.duration + (s.album ? " · " + s.album.name : ""),
+      img: s.thumbnail,
+    }] });
+  } catch (e) {
+    console.error(e.message);
+    res.status(502).json({ error: "Could not find that song." });
+  }
+});
+
 app.post("/api/ttp", async (req, res) => {
   const code = process.env.ACCESS_CODE;
   if (code && req.get("x-access-code") !== code) {
