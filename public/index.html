@@ -116,7 +116,7 @@ function draw(){
   const wrap = el("div", "wrap", "", log);
   if (!cur) {
     el("h1", "", "What can I help with?", wrap);
-    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["📖 Dictionary", "/define "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["📖 Dictionary", "/define "], ["🔤 Text picture", "/ttp "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
       el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
     });
     return;
@@ -128,6 +128,7 @@ function draw(){
       el("img", "", "", d).src = m.image;
       const link = el("a", "", "Open full image", d);
       link.href = m.image; link.target = "_blank"; link.rel = "noopener";
+      if (m.image.startsWith("data:")) { link.download = "text-picture.svg"; link.textContent = "Download"; }
     }
     if (m.role === "assistant" && !ctrl) {
       const tools = el("div", "tools", "", d);
@@ -160,6 +161,15 @@ async function reply(){
     if (ask.startsWith("/logo ")) {
       msg.image = "https://obitotechapis.devs.surf/tools/ephoto/image?effect=glitchtext&text=" + encodeURIComponent(ask.slice(6, 40));
       msg.content = "Here is your glitch text.";
+    } else if (ask.startsWith("/ttp ")) {
+      const res = await fetch("/api/ttp", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
+        body: JSON.stringify({ prompt: ask.slice(5) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || "Could not create the text picture.");
+      msg.image = data.url; msg.content = "Here is your text picture.";
     } else if (ask.startsWith("/image ")) {
       out.textContent = "Creating image…";
       const res = await fetch("/api/image", {
