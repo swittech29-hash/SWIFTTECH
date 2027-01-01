@@ -37,6 +37,8 @@ small{display:block;opacity:.6;margin:12px 10px 4px}
 h1+.idea{margin-top:24px}
 img{display:block;max-width:100%;border-radius:12px;margin:8px 0}
 select{font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:4px;margin-left:auto}
+.video{display:flex;gap:10px;margin:10px 0;color:inherit;text-decoration:none;font-size:14px;white-space:normal}
+.video img{width:120px;height:68px;object-fit:cover;flex:none;margin:0}
 #send{background:var(--ac);color:#fff;border-radius:20px;min-width:64px}
 @media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
 </style>
@@ -116,7 +118,7 @@ function draw(){
   const wrap = el("div", "wrap", "", log);
   if (!cur) {
     el("h1", "", "What can I help with?", wrap);
-    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["📖 Dictionary", "/define "], ["🔤 Text picture", "/ttp "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
+    [["🖼 Create an image", "/image "], ["✨ Glitch text", "/logo "], ["⛅ Weather", "/weather "], ["📖 Dictionary", "/define "], ["🔤 Text picture", "/ttp "], ["▶ Find videos", "/video "], ["🔎 Detailed answer", "/deep "], ["✎ Write or edit", "Help me write or edit this: "], ["💡 Brainstorm ideas", "Give me ideas for "], ["📘 Explain something", "Explain simply: "]].forEach(([label, start]) => {
       el("button", "idea", label, wrap).onclick = () => { $("t").value = start; $("t").focus(); };
     });
     return;
@@ -124,6 +126,12 @@ function draw(){
   cur.msgs.forEach((m, i) => {
     const d = el("div", "m " + (m.role === "user" ? "u" : "a"), "", wrap);
     format(d, m.content);
+    (m.videos || []).forEach(v => {
+      const a = el("a", "video", "", d);
+      a.href = "https://www.youtube.com/watch?v=" + v.id; a.target = "_blank"; a.rel = "noopener";
+      el("img", "", "", a).src = "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
+      el("span", "", v.title + " · " + v.channel + " · " + v.duration, a);
+    });
     if (m.image) {
       el("img", "", "", d).src = m.image;
       const link = el("a", "", "Open full image", d);
@@ -161,6 +169,15 @@ async function reply(){
     if (ask.startsWith("/logo ")) {
       msg.image = "https://obitotechapis.devs.surf/tools/ephoto/image?effect=glitchtext&text=" + encodeURIComponent(ask.slice(6, 40));
       msg.content = "Here is your glitch text.";
+    } else if (ask.startsWith("/video ")) {
+      const res = await fetch("/api/videos", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-access-code": localStorage.getItem("swiftgpt_code") || "" },
+        body: JSON.stringify({ prompt: ask.slice(7) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.videos) throw new Error(data.error || "Could not find videos.");
+      msg.videos = data.videos; msg.content = "Here are some videos.";
     } else if (ask.startsWith("/ttp ")) {
       const res = await fetch("/api/ttp", {
         method: "POST", signal: ctrl.signal,
