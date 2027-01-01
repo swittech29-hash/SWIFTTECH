@@ -88,6 +88,30 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
+app.post("/api/ttp", async (req, res) => {
+  const code = process.env.ACCESS_CODE;
+  if (code && req.get("x-access-code") !== code) {
+    return res.status(401).json({ error: "Wrong access code." });
+  }
+
+  const input = String(req.body.prompt || "").trim();
+  const color = input.match(/\s#([0-9a-f]{6})$/i);
+  const url = new URL("https://obitotechapis.devs.surf/tools/ttp");
+  url.searchParams.set("text", (color ? input.slice(0, color.index) : input).slice(0, 30));
+  url.searchParams.set("color", color ? color[1] : "30F4EF");
+
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    const data = await r.json();
+    const image = data.result && data.result.image;
+    if (!data.status || !String(image).startsWith("data:image/")) throw new Error("No image");
+    res.json({ url: image });
+  } catch (e) {
+    console.error(e.message);
+    res.status(502).json({ error: "Could not create the text picture. Try again." });
+  }
+});
+
 app.post("/api/image", async (req, res) => {
   const code = process.env.ACCESS_CODE;
   if (code && req.get("x-access-code") !== code) {
