@@ -57,6 +57,19 @@ app.post("/api/chat", async (req, res) => {
         "Today (" + t.date + "): " + t.min_C + "–" + t.max_C + "°C",
         "Tomorrow (" + m.date + "): " + m.min_C + "–" + m.max_C + "°C",
       ].join("\n");
+    } else if (last.startsWith("/define ")) {
+      const u = new URL("https://obitotechapis.devs.surf/tools/dictionary");
+      u.searchParams.set("word", last.slice(8).split("\n")[0].trim());
+      const d = await (await fetch(u, { signal: AbortSignal.timeout(30000) })).json();
+      if (!d.status) {
+        answer = "I couldn't find that word. Check the spelling.";
+      } else {
+        const { word, phonetic, meaning } = d.result;
+        answer = [
+          "**" + word + "** " + (phonetic || "") + " (" + meaning.partOfSpeech + ")",
+          ...meaning.definitions.map((x, i) => i + 1 + ". " + x),
+        ].join("\n");
+      }
     } else try {
       answer = await ask(url);
     } catch (e) {
